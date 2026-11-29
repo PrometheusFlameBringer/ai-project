@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Expense Tracker</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS (Play CDN, pinned). Needs an internet connection. -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Bricolage Grotesque"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            sans: ['Figtree', 'ui-sans-serif', 'system-ui', 'sans-serif']
+          },
+          colors: {
+            paper: '#EDF1EE',
+            ink: '#16233B',
+            line: '#D5DDD8',
+            brand: '#2D44A6'
+          }
+        }
+      }
+    };
+  </script>
+
+  <style type="text/tailwindcss">
+    @layer components {
+      .card { @apply bg-white border border-line rounded-2xl p-5 sm:p-6; }
+      .label { @apply block text-sm font-medium text-slate-700 mb-1; }
+      .field { @apply w-full rounded-xl border border-line bg-white px-3 min-h-[44px] text-base text-ink placeholder:text-slate-400 focus:border-brand focus:ring-2 focus:ring-brand/30 focus:outline-none; }
+      .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 min-h-[44px] text-sm font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed; }
+      .btn-sm { @apply min-h-[36px] px-3; }
+      .btn-primary { @apply bg-ink text-white hover:bg-brand; }
+      .btn-ghost { @apply border border-line bg-white text-ink hover:bg-slate-100; }
+      .btn-danger { @apply bg-red-700 text-white hover:bg-red-800; }
+    }
+  </style>
+  <style>
+    :focus-visible { outline: 2px solid #2D44A6; outline-offset: 2px; }
+    dialog::backdrop { background: rgba(22, 35, 59, 0.55); }
+  </style>
+</head>
+
+<body class="bg-paper text-ink font-sans antialiased min-h-screen">
+
+  <header class="max-w-5xl mx-auto px-4 pt-6 pb-4">
+    <h1 class="font-display text-2xl sm:text-3xl font-extrabold tracking-tight">Student Expense Tracker</h1>
+    <p class="text-slate-600 text-sm sm:text-base mt-1">Set your allowance, log what you spend, and see how much is left.</p>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 pb-16 space-y-5">
+
+    <!-- ALLOWANCE + PROGRESS -->
+    <section class="card" aria-labelledby="allowance-title">
+      <div class="grid gap-6 md:grid-cols-[1fr_auto] md:items-end">
+        <div>
+          <h2 id="allowance-title" class="text-sm font-semibold text-slate-600">
+            <span id="remainingLabel">Left to spend</span>
+          </h2>
+          <p id="remaining" class="font-display text-4xl sm:text-5xl font-extrabold tracking-tight mt-1">₱0.00</p>
+          <p id="budgetLine" class="text-sm text-slate-600 mt-1">&nbsp;</p>
+        </div>
+
+        <form id="budgetForm" class="flex flex-col sm:flex-row sm:items-end gap-3" novalidate>
+          <div class="sm:w-56">
+            <label for="budgetInput" class="label">Allowance limit</label>
+            <div class="relative">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" aria-hidden="true">₱</span>
+              <input id="budgetInput" class="field pl-8" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="e.g. 5000" required>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary">Set allowance</button>
+        </form>
+      </div>
+
+      <div class="mt-6">
+        <div id="meter" role="progressbar" aria-label="Share of allowance spent"
+             aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"
+             class="relative h-5 rounded-full bg-slate-200 overflow-hidden">
+          <div id="meterFill" class="h-full rounded-full bg-emerald-500 transition-all duration-500 motion-reduce:transition-none" style="width: 0%"></div>
+          <span class="absolute inset-y-0 w-0.5 bg-white/80" style="left: 60%" aria-hidden="true"></span>
+          <span class="absolute inset-y-0 w-0.5 bg-white/80" style="left: 85%" aria-hidden="true"></span>
+        </div>
+        <div class="flex items-center justify-between gap-3 mt-2 text-sm">
+          <p id="statusPill" role="status" class="inline-block rounded-full px-3 py-1 font-medium bg-slate-100 text-slate-700">Set your allowance to start tracking.</p>
+          <p id="pctLabel" class="font-semibold tabular-nums">0%</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid gap-5 lg:grid-cols-[340px_1fr] lg:items-start">
+
+      <!-- ADD / EDIT FORM -->
+      <section id="formSection" class="card lg:sticky lg:top-4" aria-labelledby="formTitle">
+        <h2 id="formTitle" class="font-display text-xl font-bold">Add expense</h2>
+
+        <form id="expenseForm" class="mt-4 space-y-4" novalidate>
+          <div>
+            <label for="description" class="label">What did you spend on?</label>
+            <input id="description" class="field" type="text" maxlength="120" placeholder="e.g. Jeepney fare" autocomplete="off" required>
+          </div>
+
+          <div>
+            <label for="amount" class="label">Amount</label>
+            <div class="relative">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" aria-hidden="true">₱</span>
+              <input id="amount" class="field pl-8" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0.00" required>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="category" class="label">Category</label>
+              <input id="category" class="field" type="text" list="categoryOptions" maxlength="40" placeholder="Food" autocomplete="off" required>
+              <datalist id="categoryOptions"></datalist>
+            </div>
+            <div>
+              <label for="date" class="label">Date</label>
+              <input id="date" class="field" type="date" required>
+            </div>
+          </div>
+
+          <p id="formError" role="alert" class="text-sm font-medium text-red-700 min-h-[1.25rem]"></p>
+
+          <div class="flex gap-2">
+            <button id="saveBtn" type="submit" class="btn btn-primary flex-1">Add expense</button>
+            <button id="cancelBtn" type="button" class="btn btn-ghost hidden">Cancel</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- FILTERS, TOTALS, LIST -->
+      <section class="space-y-5" aria-label="Your expenses">
+
+        <div class="card">
+          <h2 class="text-sm font-semibold text-slate-600">Filter by category</h2>
+          <nav aria-label="Filter by category">
+            <div id="filters" class="mt-3 flex gap-2 overflow-x-auto sm:flex-wrap pb-1"></div>
+          </nav>
+
+          <dl class="mt-5 grid grid-cols-2 gap-3">
+            <div class="rounded-xl bg-paper p-4">
+              <dt class="text-xs font-medium text-slate-600">Total spending</dt>
+              <dd id="totalAll" class="font-display text-xl sm:text-2xl font-bold tabular-nums mt-1">₱0.00</dd>
+            </div>
+            <div class="rounded-xl bg-paper p-4">
+              <dt id="subtotalLabel" class="text-xs font-medium text-slate-600">Showing: All</dt>
+              <dd id="subtotal" class="font-display text-xl sm:text-2xl font-bold tabular-nums mt-1">₱0.00</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="card !p-0 overflow-hidden">
+          <p id="emptyState" class="hidden p-8 text-center text-slate-600"></p>
+
+          <!-- Table: tablets and laptops -->
+          <div id="tableWrap" class="hidden md:block">
+            <table class="w-full text-left">
+              <caption class="sr-only">Expenses</caption>
+              <thead class="bg-paper text-sm text-slate-600">
+                <tr>
+                  <th scope="col" class="px-5 py-3 font-semibold">Date</th>
+                  <th scope="col" class="px-3 py-3 font-semibold">Description</th>
+                  <th scope="col" class="px-3 py-3 font-semibold">Category</th>
+                  <th scope="col" class="px-3 py-3 font-semibold text-right">Amount</th>
+                  <th scope="col" class="px-5 py-3 font-semibold text-right"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+
+          <!-- Cards: phones -->
+          <ul id="cardList" class="md:hidden divide-y divide-line"></ul>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Delete confirmation -->
+  <dialog id="confirmDialog" class="rounded-2xl p-0 w-[min(92vw,24rem)] text-ink">
+    <form method="dialog" class="p-6">
+      <h2 class="font-display text-xl font-bold">Delete this expense?</h2>
+      <p id="confirmText" class="text-slate-600 mt-2"></p>
+      <div class="flex justify-end gap-2 mt-6">
+        <button class="btn btn-ghost" value="cancel">Keep it</button>
+        <button id="confirmDelete" class="btn btn-danger" value="delete">Delete expense</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Toast -->
+  <div id="toast" role="status" aria-live="polite"
+       class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden max-w-[92vw] rounded-xl bg-ink text-white px-4 py-3 text-sm font-medium shadow-lg"></div>
+
+<script>
+  "use strict";
+
+  /* ---------- Config ---------- */
+  const API = "/api";
+  const YELLOW_AT = 60;   // % of allowance spent where the bar turns yellow
+  const RED_AT = 85;      // % of allowance spent where the bar turns red
+  const peso = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
+
+  const TONES = {
+    green:  { bar: "bg-emerald-500", pill: "bg-emerald-100 text-emerald-900" },
+    yellow: { bar: "bg-amber-400",   pill: "bg-amber-100 text-amber-900" },
+    red:    { bar: "bg-red-600",     pill: "bg-red-100 text-red-900" }
+  };
+  const BAR_BASE = "h-full rounded-full transition-all duration-500 motion-reduce:transition-none";
+  const PILL_BASE = "inline-block rounded-full px-3 py-1 font-medium";
+  const DEFAULT_CATEGORIES = ["Food", "Transport", "Books", "Supplies", "Entertainment", "Rent", "Other"];
+
+  const $ = (id) => document.getElementById(id);
+  const state = { category: "", editingId: null, pendingDelete: null };
+
+  /* ---------- Helpers ---------- */
+  function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function todayLocal() {
+    return new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
+  }
+
+  function fmtDate(iso) {
+    const [y, m, d] = iso.split("-").map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" });
+  }
+
+  function toneFor(pct) {
+    if (pct >= RED_AT) return "red";
+    if (pct >= YELLOW_AT) return "yellow";
+    return "green";
+  }
+
+  let toastTimer;
+  function toast(message, isError) {
+    const t = $("toast");
+    t.textContent = message;
+    t.classList.remove("hidden", "bg-ink", "bg-red-700");
+    t.classList.add(isError ? "bg-red-700" : "bg-ink");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.add("hidden"), 3500);
+  }
+
+  async function api(path, method = "GET", body) {
+    let res;
+    try {
+      res = await fetch(API + path, {
+        method,
+        headers: body ? { "Content-Type": "application/json" } : undefined,
+        body: body ? JSON.stringify(body) : undefined
+      });
+    } catch (err) {
+      throw new Error("Can't reach the server. Check that the Flask app is running.");
+    }
+    let data = null;
+    try { data = await res.json(); } catch (err) { /* non-JSON response */ }
+    if (!res.ok) throw new Error((data && data.error) || "Something went wrong. Try again.");
+    return data;
+  }
+
+  /* ---------- Rendering: allowance and progress bar ---------- */
+  function renderBudget(b) {
+    const fill = $("meterFill");
+    const pill = $("statusPill");
+    const meter = $("meter");
+
+    if (!b.limit || b.status === "not_set") {
+      $("remainingLabel").textContent = "Left to spend";
+      $("remaining").textContent = "—";
+      $("budgetLine").textContent = "No allowance set yet.";
+      fill.style.width = "0%";
+      fill.className = BAR_BASE + " " + TONES.green.bar;
+      meter.setAttribute("aria-valuenow", "0");
+      pill.className = PILL_BASE + " bg-slate-100 text-slate-700";
+      pill.textContent = "Set your allowance to start tracking.";
+      $("pctLabel").textContent = "0%";
+      return;
+    }
+
+    const pct = b.percent_used;
+    const tone = toneFor(pct);
+    const over = b.remaining < 0;
+
+    $("remainingLabel").textContent = over ? "Over your allowance by" : "Left to spend";
+    $("remaining").textContent = peso.format(Math.abs(b.remaining));
+    $("budgetLine").textContent = peso.format(b.spent) + " spent of " + peso.format(b.limit);
+
+    fill.style.width = Math.min(pct, 100) + "%";
+    fill.className = BAR_BASE + " " + TONES[tone].bar;
+    meter.setAttribute("aria-valuenow", String(Math.min(Math.round(pct), 100)));
+    $("pctLabel").textContent = Math.round(pct) + "%";
+
+    let message;
+    if (over) message = "You're over your allowance. Time to hold off on spending.";
+    else if (tone === "red") message = "Almost out: only " + peso.format(b.remaining) + " left.";
+    else if (tone === "yellow") message = "Watch your spending. " + Math.round(pct) + "% of your allowance is used.";
+    else message = "On track. You're well within your allowance.";
+    pill.className = PILL_BASE + " " + TONES[tone].pill;
+    pill.textContent = message;
+
+    if (document.activeElement !== $("budgetInput")) $("budgetInput").value = b.limit;
+  }
+
+  /* ---------- Rendering: category filter buttons ---------- */
+  function renderFilters(summary) {
+    const box = $("filters");
+    box.replaceChildren();
+
+    const make = (label, value, amount) => {
+      const active = state.category === value;
+      const btn = el(
+        "button",
+        "shrink-0 rounded-full border px-4 min-h-[40px] text-sm font-medium transition-colors " +
+          (active ? "bg-ink text-white border-ink" : "bg-white border-line hover:bg-slate-100"),
+        label
+      );
+      btn.type = "button";
+      btn.setAttribute("aria-pressed", String(active));
+      if (amount !== undefined) {
+        btn.append(el("span", "ml-2 text-xs tabular-nums " + (active ? "text-white/80" : "text-slate-500"), peso.format(amount)));
+      }
+      btn.addEventListener("click", () => { state.category = value; refresh(); });
+      box.append(btn);
+    };
+
+    make("All", "", summary.total);
+    Object.keys(summary.by_category).forEach((c) => make(c, c, summary.by_category[c]));
+
+    // Suggestions for the category input
+    const names = new Set([...DEFAULT_CATEGORIES, ...Object.keys(summary.by_category)]);
+    const dl = $("categoryOptions");
+    dl.replaceChildren();
+    names.forEach((n) => { const o = document.createElement("option"); o.value = n; dl.append(o); });
+  }
+
+  /* ---------- Rendering: expense table and phone cards ---------- */
+  function actionButtons(e) {
+    const wrap = el("div", "flex gap-2");
+    const edit = el("button", "btn btn-ghost btn-sm", "Edit");
+    edit.type = "button";
+    edit.setAttribute("aria-label", "Edit " + e.description);
+    edit.addEventListener("click", () => startEdit(e));
+    const del = el("button", "btn btn-ghost btn-sm text-red-700 hover:bg-red-50", "Delete");
+    del.type = "button";
+    del.setAttribute("aria-label", "Delete " + e.description);
+    del.addEventListener("click", () => askDelete(e));
+    wrap.append(edit, del);
+    return wrap;
+  }
+
+  function renderExpenses(data) {
+    $("totalAll").textContent = peso.format(data.total);
+    $("subtotal").textContent = peso.format(data.subtotal);
+    $("subtotalLabel").textContent = "Showing: " + (state.category || "All") + " (" + data.count + ")";
+
+    const rows = $("rows");
+    const cards = $("cardList");
+    rows.replaceChildren();
+    cards.replaceChildren();
+
+    const empty = data.expenses.length === 0;
+    $("emptyState").classList.toggle("hidden", !empty);
+    $("tableWrap").classList.toggle("!hidden", empty);  // base classes: hidden md:block
+    cards.classList.toggle("hidden", empty);
+
+    if (empty) {
+      $("emptyState").textContent = state.category
+        ? "No " + state.category + " expenses yet. Pick another category or add one."
+        : "No expenses yet. Add your first one using the form.";
+      return;
+    }
+
+    data.expenses.forEach((e) => {
+      // table row
+      const tr = el("tr", "border-t border-line");
+      tr.append(
+        el("td", "px-5 py-3 whitespace-nowrap text-sm text-slate-600", fmtDate(e.date)),
+        el("td", "px-3 py-3 font-medium", e.description),
+        el("td", "px-3 py-3 text-sm", e.category),
+        el("td", "px-3 py-3 text-right font-semibold tabular-nums whitespace-nowrap", peso.format(e.amount))
+      );
+      const actions = el("td", "px-5 py-3");
+      const aw = actionButtons(e);
+      aw.classList.add("justify-end");
+      actions.append(aw);
+      tr.append(actions);
+      rows.append(tr);
+
+      // phone card
+      const li = el("li", "p-4");
+      const top = el("div", "flex items-start justify-between gap-3");
+      top.append(
+        el("p", "font-medium break-words min-w-0", e.description),
+        el("p", "font-semibold tabular-nums whitespace-nowrap", peso.format(e.amount))
+      );
+      const meta = el("p", "text-sm text-slate-600 mt-1", e.category + " · " + fmtDate(e.date));
+      const bar = el("div", "mt-3");
+      bar.append(actionButtons(e));
+      li.append(top, meta, bar);
+      cards.append(li);
+    });
+  }
+
+  /* ---------- Data loading ---------- */
+  async function refresh() {
+    try {
+      const [budget, summary] = await Promise.all([api("/budget"), api("/summary")]);
+      if (state.category && !(state.category in summary.by_category)) state.category = "";
+      const list = await api("/expenses" + (state.category ? "?category=" + encodeURIComponent(state.category) : ""));
+      renderBudget(budget);
+      renderFilters(summary);
+      renderExpenses(list);
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
+  /* ---------- Add / edit form ---------- */
+  function setFormError(msg) { $("formError").textContent = msg || ""; }
+
+  function resetForm() {
+    state.editingId = null;
+    $("expenseForm").reset();
+    $("date").value = todayLocal();
+    $("formTitle").textContent = "Add expense";
+    $("saveBtn").textContent = "Add expense";
+    $("cancelBtn").classList.add("hidden");
+    setFormError("");
+  }
+
+  function startEdit(e) {
+    state.editingId = e.id;
+    $("description").value = e.description;
+    $("amount").value = e.amount;
+    $("category").value = e.category;
+    $("date").value = e.date;
+    $("formTitle").textContent = "Edit expense";
+    $("saveBtn").textContent = "Save changes";
+    $("cancelBtn").classList.remove("hidden");
+    setFormError("");
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    $("formSection").scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+    $("description").focus({ preventScroll: true });
+  }
+
+  $("expenseForm").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const body = {
+      description: $("description").value.trim(),
+      amount: $("amount").value,
+      category: $("category").value.trim(),
+      date: $("date").value
+    };
+    if (!body.description) return setFormError("Enter what you spent on.");
+    if (!(parseFloat(body.amount) > 0)) return setFormError("Enter an amount greater than ₱0.");
+    if (!body.category) return setFormError("Enter or pick a category.");
+    if (!body.date) return setFormError("Pick a date.");
+
+    const saveBtn = $("saveBtn");
+    saveBtn.disabled = true;
+    try {
+      const editing = state.editingId !== null;
+      const res = editing
+        ? await api("/expenses/" + state.editingId, "PUT", body)
+        : await api("/expenses", "POST", body);
+      const over = res.budget && res.budget.status === "over";
+      toast((editing ? "Changes saved." : "Expense added.") + (over ? " You're over your allowance." : ""), false);
+      resetForm();
+      await refresh();
+    } catch (err) {
+      setFormError(err.message);
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+
+  $("cancelBtn").addEventListener("click", resetForm);
+
+  /* ---------- Allowance form ---------- */
+  $("budgetForm").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const value = parseFloat($("budgetInput").value);
+    if (!(value > 0)) return toast("Enter an allowance greater than ₱0.", true);
+    try {
+      await api("/budget", "PUT", { limit: value });
+      toast("Allowance set to " + peso.format(value) + ".", false);
+      await refresh();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+
+  /* ---------- Delete with confirmation ---------- */
+  const dialog = $("confirmDialog");
+
+  function askDelete(e) {
+    state.pendingDelete = e;
+    $("confirmText").textContent = e.description + " (" + peso.format(e.amount) + ") will be removed from your records.";
+    dialog.showModal();
+  }
+
+  dialog.addEventListener("close", async () => {
+    const choice = dialog.returnValue;
+    dialog.returnValue = "";
+    const target = state.pendingDelete;
+    state.pendingDelete = null;
+    if (choice !== "delete" || !target) return;
+    try {
+      await api("/expenses/" + target.id, "DELETE");
+      if (state.editingId === target.id) resetForm();
+      toast("Expense deleted.", false);
+      await refresh();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+
+  /* ---------- Start ---------- */
+  resetForm();
+  refresh();
+</script>
+</body>
+</html>
