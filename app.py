@@ -1,5 +1,5 @@
 """Entry point. Run with: python app.py"""
-from app_name import create_app
+from allowise import create_app
 
 app = create_app()
 
