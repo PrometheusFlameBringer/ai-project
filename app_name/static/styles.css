@@ -1,0 +1,98 @@
+/* Student Expense Tracker: custom component styles.
+   Loaded BEFORE the Tailwind script in index.html so Tailwind utility classes
+   (e.g. pl-8, text-red-700, sm:mt-6) can still override these when combined. */
+
+:root {
+  --ink: #16233B;
+  --line: #D5DDD8;
+  --brand: #2D44A6;
+}
+
+/* Keyboard focus ring for anything without its own focus style */
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* Delete-confirmation dialog backdrop */
+dialog::backdrop {
+  background: rgba(22, 35, 59, 0.55);
+}
+
+/* ---------- Cards and form labels ---------- */
+.card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  padding: 1.25rem;
+}
+@media (min-width: 640px) {
+  .card { padding: 1.5rem; }
+}
+
+.label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  color: #334155;
+}
+
+/* ---------- Inputs ---------- */
+.field {
+  width: 100%;
+  min-height: 44px;
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: #fff;
+  color: var(--ink);
+  font-size: 1rem;          /* 16px stops iOS from zooming on focus */
+  line-height: 1.5rem;
+}
+.field::placeholder { color: #94A3B8; }
+.field:focus {
+  outline: none;
+  border-color: var(--brand);
+  box-shadow: 0 0 0 2px rgba(45, 68, 166, 0.3);
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;         /* comfortable touch target */
+  padding-left: 1rem;
+  padding-right: 1rem;
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.15s, background-color 0.15s, border-color 0.15s;
+}
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.btn-sm {
+  min-height: 36px;
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+}
+.btn-primary { background: var(--ink); color: #fff; }
+.btn-primary:hover { background: var(--brand); }
+
+.btn-ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+.btn-ghost:hover { background: #F1F5F9; }
+
+.btn-danger { background: #B91C1C; color: #fff; }
+.btn-danger:hover { background: #991B1B; }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn { transition: none; }
+}

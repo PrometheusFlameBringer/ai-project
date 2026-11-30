@@ -71,7 +71,7 @@ def seed_data():
 
 def list_expenses(category=None):
     """Return expenses (newest first), optionally filtered by category."""
-    wanted = (category or "").strip().lower()
+    wanted = (category or "").strip().lower()      # "   " now means "no filter"
     with _lock:
         items = list(_expenses.values())
         if wanted:
